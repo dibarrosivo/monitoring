@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, dispositivoPush } from '@monitoring/db';
+import { anotarDiagnostico } from '../push/diagnostico.js';
 import type { App } from '../tipos.js';
 
 /**
@@ -34,9 +35,8 @@ export function registrarDispositivosPush(app: App) {
   });
 
   /** Rastro de dónde se traba el registro en un teléfono que no recibe nada. */
-  app.post('/dispositivos-push/diagnostico', async (request) => {
-    const datos = z.object({ etapa: z.string().max(40), detalle: z.string().max(400).nullable() }).safeParse(request.body);
-    if (datos.success) request.log.warn({ push: datos.data, usuario: request.user.email }, 'Diagnóstico de push del teléfono');
+  app.post('/dispositivos-push/diagnostico', { logLevel: 'warn' }, async (request) => {
+    anotarDiagnostico(request);
     return { ok: true };
   });
 }

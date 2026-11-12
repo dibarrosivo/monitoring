@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { acceso, alarma, auditoria, cliente, contacto, db, dispositivoPush, evento, hashearClave, panel, preferenciaAviso, sitio, usuario, usuarioPanel, zona } from '@monitoring/db';
 import { abrirAlarma } from '@monitoring/engine';
 import { unirUsuarioPanel, unirZona } from './_evento.js';
+import { anotarDiagnostico } from '../push/diagnostico.js';
 import type { App } from '../tipos.js';
 import { PREFERENCIAS_POR_DEFECTO, tipoSenal } from '@monitoring/shared';
 import { CLAVE_MINIMA } from '@monitoring/shared';
@@ -414,9 +415,8 @@ export function registrarClienteApp(app: App) {
     return reply.code(201).send({ registrado: true });
   });
   /** Qué pasó con el alta de push en un teléfono: queda en el registro del servidor para diagnosticar a distancia. */
-  app.post('/cliente/dispositivos/diagnostico', async (request) => {
-    const datos = z.object({ etapa: z.string().max(40), detalle: z.string().max(400).nullable() }).safeParse(request.body);
-    if (datos.success) request.log.warn({ push: datos.data, usuario: request.user.email }, 'Diagnóstico de push del teléfono');
+  app.post('/cliente/dispositivos/diagnostico', { logLevel: 'warn' }, async (request) => {
+    anotarDiagnostico(request);
     return { ok: true };
   });
 

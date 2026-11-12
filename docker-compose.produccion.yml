@@ -3,10 +3,20 @@
 #
 # Las variables vienen de /opt/monitoring/.env, que genera desplegar.sh.
 
+# Tope de los registros de cada contenedor: 5 archivos de 50 MB. Sin esto, el
+# 09-11-2026 el registro de la API llegó a 26 GB, llenó el disco y la central
+# se cayó 1 h 15 min.
+x-registros: &registros
+  driver: json-file
+  options:
+    max-size: 50m
+    max-file: '5'
+
 services:
   postgres:
     image: postgres:16
     restart: unless-stopped
+    logging: *registros
     environment:
       POSTGRES_USER: monitoring
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -35,6 +45,7 @@ services:
       postgres:
         condition: service_healthy
     restart: 'no'
+    logging: *registros
 
   api:
     build:
@@ -43,6 +54,7 @@ services:
     image: monitoring-app
     command: npm run api
     restart: unless-stopped
+    logging: *registros
     env_file: .env
     environment:
       DATABASE_URL: postgres://monitoring:${POSTGRES_PASSWORD}@postgres:5432/monitoring
@@ -62,6 +74,7 @@ services:
     image: monitoring-app
     command: npm run receiver
     restart: unless-stopped
+    logging: *registros
     env_file: .env
     environment:
       DATABASE_URL: postgres://monitoring:${POSTGRES_PASSWORD}@postgres:5432/monitoring
@@ -83,6 +96,7 @@ services:
       target: web
     image: monitoring-web
     restart: unless-stopped
+    logging: *registros
     environment:
       DOMINIO_CONSOLA: ${DOMINIO_CONSOLA}
     ports:
@@ -108,6 +122,7 @@ services:
     image: scottyhardy/docker-wine:stable
     profiles: ['ebs']
     restart: unless-stopped
+    logging: *registros
     user: root
     entrypoint: ['bash', '/osm/arrancar.sh']
     volumes:
@@ -135,6 +150,7 @@ services:
     profiles: ['pruebas']
     command: npx tsx tools/simulator/src/panelPruebas.ts
     restart: unless-stopped
+    logging: *registros
     environment:
       PRUEBAS_HOST: receptor
       PRUEBAS_CUENTA: '5199'
