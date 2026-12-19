@@ -74,7 +74,7 @@ export function useAvisosCliente(opciones: { nombrarSitio: boolean }): {
       setAvisos((lista) => [aviso, ...lista.filter((a) => a.id !== aviso.id)].slice(0, 5));
       if (!frase.persistente) setTimeout(() => descartar(aviso.id), DURACION_MS);
 
-      // En la app instalada y en segundo plano, Android ya lo dice y lo muestra (push nativo): acá no se duplica
+      // En la app instalada y en segundo plano, el teléfono ya lo muestra (push nativo): acá no se duplica
       const nativoEnFondo = esNativo() && document.visibilityState !== 'visible';
       if (vozRef.current && !nativoEnFondo) hablar(frase.texto, { urgente: frase.tono === 'emergencia' });
       if (frase.tono === 'emergencia' || frase.tono === 'alarma') {

@@ -25,6 +25,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 ICONO = RAIZ / 'packages/console/resources/icon.png'
 DESTINO = RAIZ / 'packages/console/assets/play'
 CRUDAS = DESTINO / 'crudas'
+APPLE = RAIZ / 'packages/console/assets/appstore'
+BAJADA_APPLE = {'avisos.png': 'Con sirena, en el momento en que ocurre'}
 
 NEGRITA = '/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf'
 NORMAL = '/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf'
@@ -114,12 +116,34 @@ def pantalla(archivo, titulo, bajada, n):
     print(f'✔ {salida.name}')
 
 
+def apple(archivo, titulo, bajada, n):
+    """Captura de iPhone 6.9": 1290x2796 exactos. App Store no admite otra medida."""
+    cruda = APPLE / 'crudas' / archivo
+    if not cruda.exists():
+        print(f'… falta {cruda}: corra scripts/capturas-play.sh')
+        return
+    lienzo = Image.new('RGB', (1290, 2796), VERDE)
+    d = ImageDraw.Draw(lienzo)
+    centrar(d, 130, titulo, fuente(NEGRITA, 66), BLANCO, 1290)
+    centrar(d, 232, bajada, fuente(NORMAL, 40), TENUE, 1290)
+    captura = Image.open(cruda).convert('RGB')
+    ancho = 1070
+    captura = esquinas(captura.resize((ancho, round(captura.size[1] * ancho / captura.size[0])), Image.LANCZOS), 60)
+    x, y = (1290 - ancho) // 2, 370
+    d.rounded_rectangle([x - 4, y - 4, x + ancho + 3, y + captura.size[1] + 3], 64, outline=(70, 110, 88), width=4)
+    lienzo.paste(captura, (x, y), captura)
+    lienzo.save(APPLE / f'iphone-{n}.png')
+    print(f'✔ iphone-{n}.png')
+
+
 def main():
     DESTINO.mkdir(parents=True, exist_ok=True)
     icono_tienda()
     grafico_destacado()
     for i, (archivo, titulo, bajada) in enumerate(PANTALLAS, start=1):
         pantalla(archivo, titulo, bajada, i)
+        # El iPhone no suena en silencio ni habla con la app cerrada: ahí no se promete
+        apple(archivo, titulo, BAJADA_APPLE.get(archivo, bajada), i)
     return 0
 
 

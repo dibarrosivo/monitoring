@@ -90,6 +90,7 @@ export function resumenAviso(a: { resultado: string; recibidoEn: string | null; 
     const sinVoz = a.voz ? /sin voz/.test(a.voz) : false;
     return { texto: hablo ? 'recibido y hablado' : sinVoz ? 'recibido (sin voz)' : 'recibido', clase: 'text-ok' };
   }
+  if (a.resultado === 'enviado' && a.detalle?.startsWith('iPhone')) return { texto: 'enviado al iPhone', clase: 'text-prio3' };
   if (a.detalle?.startsWith('sin acuse')) return { texto: 'reenviado como notificación simple', clase: 'text-prio2' };
   switch (a.resultado) {
     case 'enviado':

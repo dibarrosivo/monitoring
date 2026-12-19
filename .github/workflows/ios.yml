@@ -1,0 +1,153 @@
+name: iOS
+
+# En cada cambio de la app de iPhone en dev: compila y la abre en un simulador.
+# A mano y marcando «subir»: firma y sube a TestFlight. Pasos y secretos en
+# docs/APP-STORE.md.
+on:
+  push:
+    branches: [dev]
+    paths:
+      - packages/console/ios/**
+      - .github/workflows/ios.yml
+  workflow_dispatch:
+    inputs:
+      subir:
+        description: Firmar y subir a App Store Connect (TestFlight)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: packages/console
+    env:
+      PROYECTO: ios/App/App.xcodeproj
+      FIREBASE: ios/App/App/GoogleService-Info.plist
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        working-directory: .
+      # El build normal, el de las tiendas: sin el aviso de versión del APK directo
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Versión, la misma de package.json
+        run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+
+      - name: Configuración de Firebase
+        env:
+          CONTENIDO: ${{ secrets.FIREBASE_IOS_PLIST }}
+          SUBIR: ${{ inputs.subir }}
+        run: |
+          if [ -n "$CONTENIDO" ]; then
+            printf '%s' "$CONTENIDO" > "$FIREBASE"
+            plutil -lint "$FIREBASE"
+            test "$(plutil -extract BUNDLE_ID raw "$FIREBASE")" = com.falconseguridadtotal.alarma
+          elif [ "$SUBIR" = "true" ]; then
+            echo "::error::Falta el secreto FIREBASE_IOS_PLIST: sin él no llegan los avisos"; exit 1
+          else
+            echo "::warning::Sin FIREBASE_IOS_PLIST: se compila sin avisos"
+            plutil -create xml1 "$FIREBASE"
+          fi
+
+      - name: Compilar para el simulador
+        if: ${{ !inputs.subir }}
+        run: |
+          set -o pipefail
+          xcodebuild build -project "$PROYECTO" -scheme App \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            MARKETING_VERSION="$VERSION" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "$RUNNER_TEMP/compilar.log" | grep -E 'error|warning: .*App/App|BUILD' || {
+              grep -E 'error:' "$RUNNER_TEMP/compilar.log" | sort -u | head -10 | sed 's/^/::error::/'; exit 1; }
+
+      # Que compile no dice que abra: se lee la pantalla y tiene que estar el ingreso
+      - name: Abrir en un iPhone simulado
+        if: ${{ !inputs.subir }}
+        run: |
+          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
+          test -f "$APP/sirena.wav"
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')))")
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" "$APP"
+          xcrun simctl launch "$ID" com.falconseguridadtotal.alarma
+          cat > "$RUNNER_TEMP/leer.swift" <<'SWIFT'
+          import Foundation
+          import Vision
+          let pedido = VNRecognizeTextRequest()
+          pedido.recognitionLanguages = ["es-ES"]
+          try VNImageRequestHandler(url: URL(fileURLWithPath: CommandLine.arguments[1])).perform([pedido])
+          for r in pedido.results ?? [] { print(String(format: "%.2f", 1 - r.boundingBox.maxY), r.topCandidates(1).first?.string ?? "") }
+          SWIFT
+          for i in 1 2 3 4 5 6; do
+            sleep 10
+            xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/pantalla.png"
+            swift "$RUNNER_TEMP/leer.swift" "$RUNNER_TEMP/pantalla.png" > "$RUNNER_TEMP/texto.txt"
+            if grep -q 'Ingresar' "$RUNNER_TEMP/texto.txt"; then
+              echo "::notice::La app abre en $(sw_vers -productVersion): $(tr '\n' '|' < "$RUNNER_TEMP/texto.txt" | cut -c1-600)"; exit 0
+            fi
+          done
+          echo "::error::No apareció el ingreso. Se leyó: $(tr '\n' '|' < "$RUNNER_TEMP/texto.txt" | cut -c1-600)"; exit 1
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && !inputs.subir }}
+        with:
+          name: pantalla-iphone
+          path: ${{ runner.temp }}/pantalla.png
+          if-no-files-found: ignore
+
+      - name: Firmar y empaquetar
+        if: ${{ inputs.subir }}
+        env:
+          EQUIPO: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          CLAVES="$HOME/.appstoreconnect/private_keys"
+          LLAVE="$CLAVES/AuthKey_$ASC_KEY_ID.p8"
+          mkdir -p "$CLAVES"
+          (umask 077; printf '%s' "$ASC_KEY_P8" > "$LLAVE")
+          AUTENTICACION=(-allowProvisioningUpdates
+            -authenticationKeyPath "$LLAVE"
+            -authenticationKeyID "$ASC_KEY_ID"
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild archive -project "$PROYECTO" -scheme App \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            DEVELOPMENT_TEAM="$EQUIPO" MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            "${AUTENTICACION[@]}"
+          O="$RUNNER_TEMP/exportar.plist"
+          plutil -create xml1 "$O"
+          plutil -insert method -string app-store-connect "$O"
+          plutil -insert teamID -string "$EQUIPO" "$O"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportPath "$RUNNER_TEMP/salida" -exportOptionsPlist "$O" \
+            "${AUTENTICACION[@]}"
+
+      # Sin este permiso el push no da error: simplemente nunca llega
+      - name: Verificar el permiso de push en el paquete firmado
+        if: ${{ inputs.subir }}
+        run: |
+          unzip -q "$RUNNER_TEMP"/salida/*.ipa -d "$RUNNER_TEMP/ipa"
+          codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/App.app > "$RUNNER_TEMP/permisos.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :aps-environment' "$RUNNER_TEMP/permisos.plist")" = production
+
+      - name: Subir a App Store Connect
+        if: ${{ inputs.subir }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcrun altool --upload-app --type ios --file "$RUNNER_TEMP"/salida/*.ipa \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"

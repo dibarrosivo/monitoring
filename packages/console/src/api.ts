@@ -64,6 +64,11 @@ export function esNativo(): boolean {
   return Boolean((window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
 }
 
+/** ¿Es la app de iPhone? Ahí no hay canales, ahorro de batería ni voz con la app cerrada. */
+export function esIOS(): boolean {
+  return (window as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.() === 'ios';
+}
+
 /** Servidor de la central al que apunta la app nativa si nadie configuró otro. */
 export const SERVIDOR_POR_DEFECTO = 'https://monitoreo.falconseguridadtotal.com';
 

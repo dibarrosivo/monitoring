@@ -16,8 +16,10 @@ osm/
 # Claves de servicio (Firebase) y configuración de la app: solo en el servidor y en la máquina de compilación
 secretos/
 packages/console/android/app/google-services.json
+packages/console/ios/App/App/GoogleService-Info.plist
 # Paquetes de la app Android que genera scripts/empaquetar-android.sh
 fst-alarma-*.aab
 fst-alarma-*.apk
 # Capturas sin marco: intermedias de scripts/capturas-play.sh
 packages/console/assets/play/crudas/
+packages/console/assets/appstore/crudas/

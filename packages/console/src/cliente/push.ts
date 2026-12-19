@@ -1,6 +1,7 @@
 import { PushNotifications } from '@capacitor/push-notifications';
 import { CANAL_PUSH, SONIDO_ALARMA } from '@monitoring/shared';
-import { esNativo, pedir } from '../api.js';
+import { esIOS, esNativo, pedir } from '../api.js';
+import { crearFiltroRepetidos } from './repetidos.js';
 
 /**
  * Avisos push con la app cerrada. Solo en la app instalada (Capacitor): el
@@ -15,6 +16,8 @@ import { esNativo, pedir } from '../api.js';
 const CLAVE_TOKEN_PUSH = 'monitoring.pushToken';
 const CLAVE_ESTADO = 'monitoring.pushEstado';
 let iniciado = false;
+// Un error en bucle no puede inundar al servidor (caída del 09-11-2026)
+const esNuevo = crearFiltroRepetidos(60_000);
 
 export interface EstadoPush {
   etapa: 'no-nativo' | 'iniciando' | 'sin-plugin' | 'plugin-cargado' | 'canales-listos' | 'pidiendo-permiso' | 'permiso-negado' | 'registrando' | 'registrado' | 'error';
@@ -40,7 +43,7 @@ function anotar(etapa: EstadoPush['etapa'], detalle?: string): void {
   }
   window.dispatchEvent(new CustomEvent('push-estado', { detail: estado }));
   // El servidor lo anota en su registro: es la única forma de ver qué pasó en un teléfono ajeno
-  if (etapa !== 'no-nativo') {
+  if (etapa !== 'no-nativo' && esNuevo(`${etapa}|${detalle ?? ''}`)) {
     void pedir(`${rutaDispositivos}/diagnostico`, {
       method: 'POST',
       body: JSON.stringify({ etapa, detalle: `[v${__VERSION_APP__}] ${detalle ?? ''}`.slice(0, 400) }),
@@ -88,6 +91,20 @@ function plugin(): Plugin | null {
   return PushNotifications;
 }
 
+async function crearCanales(push: Plugin): Promise<void> {
+  try {
+    // Canales de Android: el de alarmas suena con sirena y pasa el modo silencio del teléfono.
+    // Android no deja cambiar un canal ya creado: si cambia el sonido, cambia el id (y el servidor lo acompaña).
+    await conTope('canal alarmas', push.createChannel({ id: CANAL_PUSH.alarmas, name: 'Alarmas y emergencias', description: 'Alarmas de su sistema. Suenan con sirena, siempre.', importance: 5, sound: SONIDO_ALARMA, vibration: true, visibility: 1, lights: true }));
+    await conTope('canal avisos', push.createChannel({ id: CANAL_PUSH.avisos, name: 'Avisos', description: 'Armados, desarmados, fallas y avisos de la central.', importance: 4, sound: 'default', vibration: true, visibility: 1 }));
+    for (const viejo of ['alarmas', 'avisos']) await push.deleteChannel({ id: viejo }).catch(() => undefined);
+    anotar('canales-listos');
+  } catch (e) {
+    // Un canal mal creado no puede impedir el registro: la notificación sale por el canal por defecto
+    anotar('error', `canales: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
 /**
  * Dónde registra el teléfono su token. La app de clientes usa su propia ruta
  * (es la que trae la versión publicada); el personal de la central usa la
@@ -108,17 +125,8 @@ export async function iniciarPush(alTocarAviso: () => void, opciones: { personal
   iniciado = true;
   anotar('plugin-cargado');
 
-  try {
-    // Canales de Android: el de alarmas suena con sirena y pasa el modo silencio del teléfono.
-    // Android no deja cambiar un canal ya creado: si cambia el sonido, cambia el id (y el servidor lo acompaña).
-    await conTope('canal alarmas', push.createChannel({ id: CANAL_PUSH.alarmas, name: 'Alarmas y emergencias', description: 'Alarmas de su sistema. Suenan con sirena, siempre.', importance: 5, sound: SONIDO_ALARMA, vibration: true, visibility: 1, lights: true }));
-    await conTope('canal avisos', push.createChannel({ id: CANAL_PUSH.avisos, name: 'Avisos', description: 'Armados, desarmados, fallas y avisos de la central.', importance: 4, sound: 'default', vibration: true, visibility: 1 }));
-    for (const viejo of ['alarmas', 'avisos']) await push.deleteChannel({ id: viejo }).catch(() => undefined);
-    anotar('canales-listos');
-  } catch (e) {
-    // Un canal mal creado no puede impedir el registro: la notificación sale por el canal por defecto
-    anotar('error', `canales: ${e instanceof Error ? e.message : String(e)}`);
-  }
+  // En iOS no hay canales: el sonido y la urgencia vienen en cada aviso (ver fcm.ts)
+  if (!esIOS()) await crearCanales(push);
 
   try {
     await push.addListener('registration', (registro) => {
@@ -127,7 +135,7 @@ export async function iniciarPush(alTocarAviso: () => void, opciones: { personal
       } catch {
         // sin almacenamiento igual se registra
       }
-      pedir(rutaDispositivos, { method: 'POST', body: JSON.stringify({ token: registro.value, plataforma: 'android' }) })
+      pedir(rutaDispositivos, { method: 'POST', body: JSON.stringify({ token: registro.value, plataforma: esIOS() ? 'ios' : 'android' }) })
         .then(() => anotar('registrado'))
         .catch((e) => anotar('error', `servidor: ${e instanceof Error ? e.message : String(e)}`));
     });

@@ -143,6 +143,32 @@ async function interpretar(respuesta: Response): Promise<ResultadoPush> {
   throw new Error(`FCM ${respuesta.status}: ${texto.slice(0, 200)}`);
 }
 
+/**
+ * La parte del mensaje que solo lee iPhone; Android la ignora. iOS no despierta
+ * a una app cerrada para que arme su propio aviso, así que el texto y la sirena
+ * tienen que ir acá: con solo datos, al iPhone no le llegaría nada visible.
+ * `time-sensitive` atraviesa los modos de concentración, no el interruptor de
+ * silencio: eso exige un permiso especial de Apple (ver docs/APP-STORE.md).
+ */
+export function bloqueApns(mensaje: MensajePush, ahora = Date.now()) {
+  const alarma = mensaje.canal === 'alarmas';
+  return {
+    headers: {
+      'apns-priority': '10',
+      'apns-expiration': String(Math.floor(ahora / 1000) + 3600),
+      // Un reenvío del mismo evento reemplaza al anterior en vez de duplicarlo
+      ...(mensaje.datos?.eventoId ? { 'apns-collapse-id': `evento-${mensaje.datos.eventoId}` } : {}),
+    },
+    payload: {
+      aps: {
+        alert: { title: mensaje.titulo, body: mensaje.cuerpo },
+        sound: alarma ? SONIDO_ALARMA : 'default',
+        'interruption-level': alarma ? 'time-sensitive' : 'active',
+      },
+    },
+  };
+}
+
 /** Manda un mensaje a un teléfono. 'token-invalido' significa que hay que borrar ese token. */
 export async function enviarPush(token: string, mensaje: MensajePush, usuarioId = 0): Promise<ResultadoPush> {
   const c = cargarCuenta();
@@ -157,6 +183,7 @@ export async function enviarPush(token: string, mensaje: MensajePush, usuarioId 
       token,
       data: { ...(mensaje.datos ?? {}), titulo: mensaje.titulo, cuerpo: mensaje.cuerpo, habla: mensaje.habla === undefined ? mensaje.cuerpo : mensaje.habla, canal: mensaje.canal, eco: claveEco(usuarioId, mensaje.datos?.eventoId) },
       android: { priority: 'high', ttl: '3600s' },
+      apns: bloqueApns(mensaje),
     },
   });
   return interpretar(respuesta);
@@ -188,6 +215,7 @@ export async function enviarPushSimple(token: string, mensaje: MensajePush): Pro
           notification_priority: mensaje.canal === 'alarmas' ? 'PRIORITY_MAX' : 'PRIORITY_HIGH',
         },
       },
+      apns: bloqueApns(mensaje),
     },
   });
   return interpretar(respuesta);

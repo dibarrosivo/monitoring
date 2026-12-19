@@ -126,8 +126,10 @@ export async function enviarAvisosPush(
           const r = await enviarPush(t.token, paraEste, g.usuarioId);
           if (r === 'enviado') enviados++;
           if (r === 'token-invalido') await db.delete(dispositivoPush).where(eq(dispositivoPush.id, t.id));
-          const envioId = await rastro(g.usuarioId, r, t.id, paraEste.habla ? null : 'sin voz por preferencia');
-          if (r === 'enviado' && envioId) reenviarSiNoAcusa(envioId, t.token, paraEste);
+          // El iPhone no puede acusar recibo con la app cerrada: reenviarle sería sonar dos veces
+          const esIphone = t.plataforma === 'ios';
+          const envioId = await rastro(g.usuarioId, r, t.id, esIphone ? 'iPhone: no confirma la entrega' : paraEste.habla ? null : 'sin voz por preferencia');
+          if (r === 'enviado' && envioId && !esIphone) reenviarSiNoAcusa(envioId, t.token, paraEste);
         } catch (err) {
           log.warn({ err: (err as Error).message, usuarioId: g.usuarioId }, 'No se pudo mandar el push');
           const envioId = await rastro(g.usuarioId, 'error', t.id, (err as Error).message.slice(0, 200));

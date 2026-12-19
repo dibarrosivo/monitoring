@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { postConReintento } from './fcm.js';
+import { bloqueApns, postConReintento } from './fcm.js';
 
 /**
  * Reintentos hacia FCM. La regla, traída de TrueTracker: los fallos de red y
@@ -59,5 +59,21 @@ describe('postConReintento', () => {
     const fetch = simular(respuesta(200));
     await postConReintento('https://fcm', 'acceso', {}, SIN_ESPERA);
     expect(fetch.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
+describe('bloqueApns', () => {
+  const base = { titulo: 'Local de prueba', cuerpo: 'ALARMA: robo', datos: { eventoId: '7' } };
+
+  it('una alarma lleva texto visible, sirena y atraviesa los modos de concentración', () => {
+    const b = bloqueApns({ ...base, canal: 'alarmas' }, 0);
+    expect(b.payload.aps).toEqual({ alert: { title: 'Local de prueba', body: 'ALARMA: robo' }, sound: 'sirena.wav', 'interruption-level': 'time-sensitive' });
+    expect(b.headers).toEqual({ 'apns-priority': '10', 'apns-expiration': '3600', 'apns-collapse-id': 'evento-7' });
+  });
+
+  it('un aviso común suena normal, y sin evento no lleva clave de reemplazo', () => {
+    const b = bloqueApns({ titulo: 'Cuota', cuerpo: 'x', canal: 'avisos' }, 0);
+    expect(b.payload.aps.sound).toBe('default');
+    expect(b.headers).not.toHaveProperty('apns-collapse-id');
   });
 });

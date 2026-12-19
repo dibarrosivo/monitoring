@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { esNativo } from '../api.js';
+import { esIOS, esNativo } from '../api.js';
 import { IconoCheck, IconoFlecha } from './Iconos.js';
-import { abrirInicioAutomatico, estadoPermisos, inicioAutomaticoMarcado, marcarInicioAutomatico, pedirBateria, type EstadoPermisos } from './permisos.js';
+import { abrirAjustesApp, abrirInicioAutomatico, estadoPermisos, inicioAutomaticoMarcado, marcarInicioAutomatico, pedirBateria, type EstadoPermisos } from './permisos.js';
 import { estadoPush, reintentarPush, type EstadoPush } from './push.js';
 
 /**
@@ -39,7 +39,8 @@ export function ConfiguracionAvisos({ compacta = false, alCompletar }: { compact
       titulo: 'Permitir notificaciones',
       detalle: 'Para que la app pueda avisarle.',
       listo: permisos.notificaciones && push?.etapa === 'registrado',
-      accion: () => void reintentarPush(() => undefined),
+      // iOS pregunta una sola vez: si ya se negó, solo se cambia desde Ajustes
+      accion: () => void (esIOS() && !permisos.notificaciones && push?.etapa === 'permiso-negado' ? abrirAjustesApp() : reintentarPush(() => undefined)),
       boton: 'Permitir',
     },
     {
@@ -50,7 +51,7 @@ export function ConfiguracionAvisos({ compacta = false, alCompletar }: { compact
       accion: () => void pedirBateria(),
       boton: 'Permitir',
     },
-  ]
+  ].filter((p) => p.clave !== 'bateria' || !esIOS())
     : [];
   if (permisos?.necesitaInicioAutomatico) {
     pasos.push({
@@ -75,7 +76,7 @@ export function ConfiguracionAvisos({ compacta = false, alCompletar }: { compact
       <div>
         <h3 className="font-bold text-base leading-tight">Para que los avisos lleguen siempre</h3>
         <p className="text-tenue text-sm">
-          {todoListo ? 'Todo en orden en este teléfono.' : 'Tres permisos del teléfono, una sola vez. Se marcan en verde cuando están hechos.'}
+          {todoListo ? 'Todo en orden en este teléfono.' : esIOS() ? 'Falta un permiso del teléfono. Se marca en verde cuando está hecho.' : 'Tres permisos del teléfono, una sola vez. Se marcan en verde cuando están hechos.'}
         </p>
       </div>
       <ol className="flex flex-col gap-2">
