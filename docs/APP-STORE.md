@@ -57,6 +57,11 @@ un iPhone real.**
 
 Apple no exige los 12 testers de Play.
 
+Apple exige compilar con Xcode 26; el flujo usa `macos-26`. **Desde abril de 2027
+exigirá Xcode 27** (aviso ITMS-90725 que recibió TrueTracker el 19-12-2026):
+cambiar el flujo a `macos-27` antes de esa fecha. El repositorio es público, así
+que los minutos de macOS en GitHub no se cobran.
+
 ## Qué cambia respecto de Android
 
 | | Android | iPhone |
@@ -74,7 +79,10 @@ prometerlo ni en la ficha ni a los clientes**.
 
 ## Probar en el iPhone antes de enviar
 
-- [ ] El contenido no queda debajo del notch ni de la barra inferior, en los tres temas
+- [ ] El contenido no queda debajo del notch ni de la barra inferior, en los tres temas.
+      Cerrar y abrir la app varias veces: en TrueTracker la cabecera a veces quedaba
+      debajo de la barra de estado al arrancar. FST no debería tenerlo, porque la
+      parte nativa encaja la página dentro del área segura y no depende de `env()`
 - [ ] Aviso con la app cerrada: llega, suena la sirena y al tocarlo abre el aviso
 - [ ] Aviso con la app abierta: se oye una vez y se lee
 - [ ] Negar las notificaciones: la app explica qué pasa y lleva a Ajustes
