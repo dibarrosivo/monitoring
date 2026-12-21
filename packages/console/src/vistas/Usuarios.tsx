@@ -138,7 +138,7 @@ function FormularioUsuario() {
         value={datos.clave}
         onChange={(e) => setDatos({ ...datos, clave: e.target.value })}
         type="text"
-        placeholder="Clave inicial (mín. 6)"
+        placeholder={`Clave inicial (mín. ${CLAVE_MINIMA})`}
         required
         minLength={CLAVE_MINIMA}
         className={`${CAMPO} font-datos`}
@@ -161,13 +161,17 @@ function FilaUsuario({ usuario, esUsuarioActual }: { usuario: UsuarioAdmin; esUs
   const [claveNueva, setClaveNueva] = useState<string | null>(null);
   const refrescar = () => void clienteConsultas.invalidateQueries({ queryKey: ['usuarios'] });
 
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
   const editar = useMutation({
     mutationFn: (cambios: { activo?: boolean; rol?: 'admin' | 'supervisor' | 'operador'; clave?: string }) => editarUsuario(usuario.id, cambios),
-    onSuccess: () => {
+    onSuccess: (_fila, cambios) => {
       setClaveNueva(null);
+      setAviso(cambios.clave ? { ok: true, texto: 'Clave cambiada' } : null);
       refrescar();
     },
+    onError: (err) => setAviso({ ok: false, texto: (err as Error).message || 'No se pudo guardar' }),
   });
+  const faltan = claveNueva === null ? 0 : CLAVE_MINIMA - claveNueva.length;
 
   return (
     <li className={`px-4 py-2.5 border-b border-borde/50 last:border-0 flex flex-wrap gap-3 items-center text-sm ${usuario.activo ? '' : 'opacity-50'}`}>
@@ -177,24 +181,43 @@ function FilaUsuario({ usuario, esUsuarioActual }: { usuario: UsuarioAdmin; esUs
       {!usuario.activo && <span className="text-prio2 text-xs">INACTIVO</span>}
       {esUsuarioActual && <span className="text-ok text-xs">(usted)</span>}
 
-      <span className="ml-auto flex gap-3 items-center">
+      <span className="ml-auto flex flex-wrap gap-3 items-center">
         {claveNueva === null ? (
-          <button onClick={() => setClaveNueva('')} className={BOTON_MINI}>
+          <button
+            onClick={() => {
+              setAviso(null);
+              setClaveNueva('');
+            }}
+            className={BOTON_MINI}
+          >
             Restablecer clave
           </button>
         ) : (
-          <>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (faltan <= 0) editar.mutate({ clave: claveNueva });
+            }}
+            className="flex flex-wrap gap-3 items-center"
+          >
             <input
               value={claveNueva}
               onChange={(e) => setClaveNueva(e.target.value)}
-              placeholder="Clave nueva"
-              className={`${CAMPO} font-datos w-36`}
+              placeholder={`Clave nueva (mínimo ${CLAVE_MINIMA})`}
+              autoFocus
+              autoComplete="new-password"
+              className={`${CAMPO} font-datos w-52`}
             />
-            <button onClick={() => editar.mutate({ clave: claveNueva })} disabled={claveNueva.length < CLAVE_MINIMA} className={BOTON_MINI}>
-              Aplicar
+            {faltan > 0 && <span className="text-tenue text-xs">{faltan === 1 ? 'falta 1 carácter' : `faltan ${faltan} caracteres`}</span>}
+            <button type="submit" disabled={faltan > 0 || editar.isPending} className={BOTON_MINI}>
+              {editar.isPending ? 'Aplicando…' : 'Aplicar'}
             </button>
-          </>
+            <button type="button" onClick={() => setClaveNueva(null)} className={BOTON_MINI}>
+              Cancelar
+            </button>
+          </form>
         )}
+        {aviso && <span className={`text-xs ${aviso.ok ? 'text-ok' : 'text-prio1'}`}>{aviso.texto}</span>}
         {!esUsuarioActual && (
           <>
             {usuario.rol !== 'cliente' && (

@@ -7,7 +7,7 @@
 /** Consola de operador: bordes rectos, compacto. */
 export const CAMPO = 'bg-fondo border border-borde rounded-sm px-3 py-1.5 text-sm';
 export const BOTON = 'bg-superficie-2 hover:bg-borde border border-borde rounded-sm px-3 py-1.5 text-sm disabled:opacity-50';
-export const BOTON_MINI = 'text-xs text-tenue hover:text-acento underline underline-offset-2';
+export const BOTON_MINI = 'text-xs text-tenue hover:text-acento underline underline-offset-2 disabled:opacity-40 disabled:no-underline disabled:hover:text-tenue';
 export const BOTON_MINI_ROJO = 'text-xs text-tenue hover:text-prio1 underline underline-offset-2';
 
 /** App del cliente: más aire y bordes redondeados, para el dedo. */
