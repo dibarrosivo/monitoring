@@ -138,7 +138,7 @@ function FormularioUsuario() {
         value={datos.clave}
         onChange={(e) => setDatos({ ...datos, clave: e.target.value })}
         type="text"
-        placeholder={`Clave inicial (mín. ${CLAVE_MINIMA})`}
+        placeholder={`Clave (mín. ${CLAVE_MINIMA})`}
         required
         minLength={CLAVE_MINIMA}
         className={`${CAMPO} font-datos`}
@@ -176,12 +176,12 @@ function FilaUsuario({ usuario, esUsuarioActual }: { usuario: UsuarioAdmin; esUs
   return (
     <li className={`px-4 py-2.5 border-b border-borde/50 last:border-0 flex flex-wrap gap-3 items-center text-sm ${usuario.activo ? '' : 'opacity-50'}`}>
       <span className="font-semibold">{usuario.nombre}</span>
-      <span className="font-datos text-tenue">{usuario.email}</span>
+      <span className="font-datos text-tenue break-all min-w-0">{usuario.email}</span>
       <span className={usuario.rol === 'admin' ? 'text-acento text-xs uppercase' : 'text-tenue text-xs uppercase'}>{usuario.rol}</span>
       {!usuario.activo && <span className="text-prio2 text-xs">INACTIVO</span>}
       {esUsuarioActual && <span className="text-ok text-xs">(usted)</span>}
 
-      <span className="ml-auto flex flex-wrap gap-3 items-center">
+      <span className="ml-auto flex flex-wrap gap-3 items-center min-w-0 max-w-full">
         {claveNueva === null ? (
           <button
             onClick={() => {
@@ -198,7 +198,7 @@ function FilaUsuario({ usuario, esUsuarioActual }: { usuario: UsuarioAdmin; esUs
               e.preventDefault();
               if (faltan <= 0) editar.mutate({ clave: claveNueva });
             }}
-            className="flex flex-wrap gap-3 items-center"
+            className="flex flex-wrap gap-3 items-center min-w-0 max-w-full"
           >
             <input
               value={claveNueva}
@@ -206,7 +206,7 @@ function FilaUsuario({ usuario, esUsuarioActual }: { usuario: UsuarioAdmin; esUs
               placeholder={`Clave nueva (mínimo ${CLAVE_MINIMA})`}
               autoFocus
               autoComplete="new-password"
-              className={`${CAMPO} font-datos w-52`}
+              className={`${CAMPO} font-datos w-52 max-w-full`}
             />
             {faltan > 0 && <span className="text-tenue text-xs">{faltan === 1 ? 'falta 1 carácter' : `faltan ${faltan} caracteres`}</span>}
             <button type="submit" disabled={faltan > 0 || editar.isPending} className={BOTON_MINI}>

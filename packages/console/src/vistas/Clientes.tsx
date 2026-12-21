@@ -1285,7 +1285,7 @@ function UsuariosApp({ clienteId, sitios, paneles }: { clienteId: number; sitios
         <input
           value={datos.clave}
           onChange={(e) => setDatos({ ...datos, clave: e.target.value })}
-          placeholder={`Clave inicial (mín. ${CLAVE_MINIMA})`}
+          placeholder={`Clave (mín. ${CLAVE_MINIMA})`}
           required
           minLength={CLAVE_MINIMA}
           className={`${CAMPO} font-datos`}
