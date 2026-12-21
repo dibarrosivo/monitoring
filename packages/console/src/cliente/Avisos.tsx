@@ -76,7 +76,7 @@ export function useAvisosCliente(opciones: { nombrarSitio: boolean }): {
 
       // En la app instalada y en segundo plano, el teléfono ya lo muestra (push nativo): acá no se duplica
       const nativoEnFondo = esNativo() && document.visibilityState !== 'visible';
-      if (vozRef.current && !nativoEnFondo) hablar(frase.texto, { urgente: frase.tono === 'emergencia' });
+      if (vozRef.current && !nativoEnFondo) hablar(frase.texto, { urgente: frase.tono === 'emergencia', clave: `evento-${mensaje.carga.eventoId}` });
       if (frase.tono === 'emergencia' || frase.tono === 'alarma') {
         if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
       }

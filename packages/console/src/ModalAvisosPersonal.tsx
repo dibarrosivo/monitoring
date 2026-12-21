@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { esIOS, guardarAvisosPersonal, verAvisosPersonal } from './api.js';
+import { guardarAvisosPersonal, verAvisosPersonal } from './api.js';
 import { PREFERENCIAS_PERSONAL_POR_DEFECTO, type PreferenciasPersonal, type VozPush } from '@monitoring/shared';
 
 /**
@@ -85,7 +85,7 @@ export function ModalAvisosPersonal({ alCerrar }: { alCerrar: () => void }) {
           </div>
         )}
 
-        <div hidden={esIOS()} className="flex flex-col gap-1 text-sm border-t border-borde/60 pt-3">
+        <div className="flex flex-col gap-1 text-sm border-t border-borde/60 pt-3">
           <span>Leer los avisos en voz alta</span>
           <div className="flex gap-1.5">
             {VOCES.map((v) => (

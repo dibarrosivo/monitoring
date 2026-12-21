@@ -10,9 +10,16 @@
  *    no se pisan.
  */
 
+import { esIOS, esNativo } from '../api.js';
+import { hablarNativo } from './permisos.js';
+
 const CLAVE = 'monitoring.voz';
 
+/** En la app de iPhone habla la parte nativa: la voz de la web se calla con el interruptor de silencio */
+const iphone = () => esNativo() && esIOS();
+
 export function vozDisponible(): boolean {
+  if (iphone()) return true;
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
@@ -43,7 +50,12 @@ function elegirVoz(): SpeechSynthesisVoice | null {
   return null;
 }
 
-export function hablar(texto: string, opciones: { urgente?: boolean } = {}): void {
+/** `clave` identifica el evento: en el iPhone, si el mismo llega por el aviso y por el tiempo real, se dice una vez. */
+export function hablar(texto: string, opciones: { urgente?: boolean; clave?: string } = {}): void {
+  if (iphone()) {
+    void hablarNativo(texto, opciones.urgente, opciones.clave);
+    return;
+  }
   if (!vozDisponible()) return;
   try {
     const frase = new SpeechSynthesisUtterance(texto);
@@ -62,7 +74,7 @@ export function hablar(texto: string, opciones: { urgente?: boolean } = {}): voi
 
 /** Precarga la lista de voces: en algunos navegadores llega vacía hasta el primer evento. */
 export function prepararVoz(): void {
-  if (!vozDisponible()) return;
+  if (iphone() || !vozDisponible()) return;
   speechSynthesis.getVoices();
   speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
 }

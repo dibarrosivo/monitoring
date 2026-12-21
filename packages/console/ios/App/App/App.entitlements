@@ -7,5 +7,10 @@
 	<!-- Las alarmas atraviesan los modos de concentración (no el interruptor de silencio) -->
 	<key>com.apple.developer.usernotifications.time-sensitive</key>
 	<true/>
+	<!-- Carpeta compartida con la extensión Avisos: ahí graba la voz de cada aviso -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.falconseguridadtotal.alarma</string>
+	</array>
 </dict>
 </plist>

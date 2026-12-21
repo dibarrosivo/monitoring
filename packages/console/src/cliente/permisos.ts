@@ -20,6 +20,8 @@ interface PluginPermisos {
   abrirInicioAutomatico(): Promise<{ abierto: string }>;
   abrirAjustesApp(): Promise<{ abierto: string }>;
   barras(o: { oscuro: boolean; fondo: string }): Promise<void>;
+  /** Solo iPhone: lee el texto con la voz del teléfono, aunque esté en silencio */
+  hablar(o: { texto: string; urgente?: boolean; clave?: string }): Promise<void>;
 }
 
 const Permisos = registerPlugin<PluginPermisos>('Permisos');
@@ -35,6 +37,9 @@ export async function estadoPermisos(): Promise<EstadoPermisos | null> {
 export const pedirBateria = () => Permisos.pedirBateria().catch(() => undefined);
 export const abrirInicioAutomatico = () => Permisos.abrirInicioAutomatico().catch(() => undefined);
 export const abrirAjustesApp = () => Permisos.abrirAjustesApp().catch(() => undefined);
+
+export const hablarNativo = (texto: string, urgente = false, clave?: string) =>
+  Permisos.hablar({ texto, urgente, clave }).catch(() => undefined);
 
 /** Franjas de la barra de estado y de navegación al tono del tema (solo en la app). */
 export function pintarBarrasDelSistema(oscuro: boolean, fondo: string): void {

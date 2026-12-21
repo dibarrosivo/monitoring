@@ -3,7 +3,8 @@ import UserNotifications
 import Capacitor
 
 /// La parte de iPhone de PermisosPlugin.java. Aquí no existen el ahorro de
-/// batería por app ni el inicio automático: solo el permiso de notificaciones.
+/// batería por app ni el inicio automático: solo el permiso de notificaciones,
+/// las barras del sistema y la voz.
 @objc(PermisosPlugin)
 public class PermisosPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "PermisosPlugin"
@@ -12,6 +13,7 @@ public class PermisosPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "estado", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "abrirAjustesApp", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "barras", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "hablar", returnType: CAPPluginReturnPromise),
     ]
 
     @objc func estado(_ call: CAPPluginCall) {
@@ -46,6 +48,18 @@ public class PermisosPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         DispatchQueue.main.async { [weak self] in
             (self?.bridge?.viewController?.parent as? ContenedorViewController)?.pintarBarras(oscuro: oscuro, fondo: color)
+            call.resolve()
+        }
+    }
+
+    /// Lee un aviso con la app abierta (ver Locutor). Con la app cerrada lo
+    /// lee la extensión Avisos.
+    @objc func hablar(_ call: CAPPluginCall) {
+        let texto = call.getString("texto") ?? ""
+        let urgente = call.getBool("urgente") ?? false
+        let clave = call.getString("clave")
+        DispatchQueue.main.async {
+            Locutor.compartido.decir(texto, urgente: urgente, clave: clave)
             call.resolve()
         }
     }

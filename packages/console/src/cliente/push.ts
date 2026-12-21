@@ -2,6 +2,7 @@ import { PushNotifications } from '@capacitor/push-notifications';
 import { CANAL_PUSH, SONIDO_ALARMA } from '@monitoring/shared';
 import { esIOS, esNativo, pedir } from '../api.js';
 import { crearFiltroRepetidos } from './repetidos.js';
+import { hablar } from './voz.js';
 
 /**
  * Avisos push con la app cerrada. Solo en la app instalada (Capacitor): el
@@ -140,8 +141,18 @@ export async function iniciarPush(alTocarAviso: () => void, opciones: { personal
         .catch((e) => anotar('error', `servidor: ${e instanceof Error ? e.message : String(e)}`));
     });
     await push.addListener('registrationError', (e) => anotar('error', `firebase: ${JSON.stringify(e).slice(0, 200)}`));
-    // Con la app abierta ya avisa el tiempo real; el push en primer plano no se muestra dos veces
-    await push.addListener('pushNotificationReceived', () => undefined);
+    /*
+     * Con la app abierta el aviso no se muestra: ya avisa el tiempo real. En
+     * Android la voz la pone el servicio nativo aun así; en el iPhone nadie lo
+     * diría, así que se lee aquí. El servidor manda `habla` vacío a quien
+     * apagó la voz.
+     */
+    await push.addListener('pushNotificationReceived', (aviso) => {
+      if (!esIOS()) return;
+      const d = (aviso.data ?? {}) as Record<string, unknown>;
+      const texto = typeof d.habla === 'string' ? d.habla : '';
+      if (texto) hablar(texto, { urgente: d.canal === 'alarmas', clave: d.eventoId ? `evento-${String(d.eventoId)}` : undefined });
+    });
     await push.addListener('pushNotificationActionPerformed', () => alTocarAviso());
 
     let permiso = await conTope('checkPermissions', push.checkPermissions());

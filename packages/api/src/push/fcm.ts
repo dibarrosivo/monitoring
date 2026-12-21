@@ -149,9 +149,13 @@ async function interpretar(respuesta: Response): Promise<ResultadoPush> {
  * tienen que ir acá: con solo datos, al iPhone no le llegaría nada visible.
  * `time-sensitive` atraviesa los modos de concentración, no el interruptor de
  * silencio: eso exige un permiso especial de Apple (ver docs/APP-STORE.md).
+ * `mutable-content` hace pasar el aviso por la extensión Avisos de la app, que
+ * graba `habla` con la voz del teléfono y la usa de sonido: es la única forma
+ * de que hable con la app cerrada. Sin texto que decir no hace falta.
  */
 export function bloqueApns(mensaje: MensajePush, ahora = Date.now()) {
   const alarma = mensaje.canal === 'alarmas';
+  const habla = mensaje.habla ?? mensaje.cuerpo;
   return {
     headers: {
       'apns-priority': '10',
@@ -164,6 +168,7 @@ export function bloqueApns(mensaje: MensajePush, ahora = Date.now()) {
         alert: { title: mensaje.titulo, body: mensaje.cuerpo },
         sound: alarma ? SONIDO_ALARMA : 'default',
         'interruption-level': alarma ? 'time-sensitive' : 'active',
+        ...(habla ? { 'mutable-content': 1 } : {}),
       },
     },
   };

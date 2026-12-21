@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { esIOS, guardarPreferenciasCliente, verEventosCliente, verPreferenciasCliente } from '../api.js';
+import { guardarPreferenciasCliente, verEventosCliente, verPreferenciasCliente } from '../api.js';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { IconoAlerta, IconoCandado, IconoCheck, IconoInfo } from './Iconos.js';
 import type { EventoCliente, PanelResumenCliente, PreferenciasAviso } from '../tipos.js';
@@ -235,8 +235,7 @@ function PreferenciasAvisos({ prefs }: { prefs: PreferenciasAviso }) {
           </div>
         )}
       </div>
-      {/* iOS no deja hablar a una app cerrada */}
-      <div hidden={esIOS()} className="border-t border-borde/60 pt-3 flex flex-col gap-2">
+      <div className="border-t border-borde/60 pt-3 flex flex-col gap-2">
         <span className="font-semibold">Voz con la app cerrada</span>
         <span className="text-tenue text-xs">El teléfono dice el aviso en voz alta al llegar la notificación. Con la app abierta manda el altavoz de arriba.</span>
         <div className="flex gap-1">

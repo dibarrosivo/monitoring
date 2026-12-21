@@ -48,6 +48,12 @@ un iPhone real.**
 
 6. Registrar el UDID de al menos un iPhone en Devices: la firma automática lo
    pide. Sirve el mismo que se use para TrueTracker.
+6b. **Para la voz con la app cerrada** (desde el 21-12-2026), en developer.apple.com:
+   - Identifiers → filtro *App Groups* → **+** → `group.com.falconseguridadtotal.alarma`.
+   - En el App ID `com.falconseguridadtotal.alarma`, marcar *App Groups* y elegir ese grupo.
+   - La extensión usa un ID propio, `com.falconseguridadtotal.alarma.avisos`. La
+     firma automática del flujo debería registrarlo sola; si la subida falla por
+     eso, crearlo a mano (App ID, sin *Push*) con *App Groups* y el mismo grupo.
 7. GitHub → Actions → *iOS* → Run workflow, marcando «subir». El botón aparece
    cuando el flujo está en `main`.
 8. **Probar en un iPhone real con TestFlight** (lista abajo). El servidor ya
@@ -66,11 +72,20 @@ que los minutos de macOS en GitHub no se cobran.
 
 | | Android | iPhone |
 |---|---|---|
-| Alarma con la app cerrada | sirena y lectura en voz alta | sirena de 3 segundos y el texto, sin voz |
+| Alarma con la app cerrada | sirena y lectura en voz alta | sirena de 3 segundos y después la frase, en un solo sonido de hasta 29 s (lo graba la extensión Avisos) |
+| Aviso con la app abierta | lo lee el servicio nativo | lo lee la app (`Locutor.swift`), aunque el teléfono esté en silencio |
 | Teléfono en silencio | suena igual | **no suena**: vibra y aparece en pantalla |
 | Modos de concentración | según el canal | las alarmas pasan, si el usuario no lo apaga |
 | Confirmación de entrega | el teléfono confirma, y si no, se reenvía a los 30 s | no confirma; no se reenvía |
 | Ahorro de batería | paso propio en Configuración | no hace falta |
+
+Cómo habla con la app cerrada: iOS no deja que una app cerrada haga sonar
+nada. El servidor marca el aviso con `mutable-content` y la extensión Avisos
+(`ios/App/Avisos/NotificationService.swift`) lo recibe antes de que se muestre,
+graba la frase con la voz en español del teléfono y la deja como sonido de esa
+notificación en la carpeta compartida del grupo. Si falla o no alcanza el tiempo,
+el aviso sale con su sonido de siempre. Quien apagó la voz en sus preferencias
+recibe `habla` vacío y solo oye la sirena o el tono.
 
 Para sonar en silencio, Apple exige un permiso especial, *Critical Alerts*, que
 se pide por formulario y aprueba caso por caso. Una central de alarmas es un uso
@@ -83,8 +98,11 @@ prometerlo ni en la ficha ni a los clientes**.
       Cerrar y abrir la app varias veces: en TrueTracker la cabecera a veces quedaba
       debajo de la barra de estado al arrancar. FST no debería tenerlo, porque la
       parte nativa encaja la página dentro del área segura y no depende de `env()`
-- [ ] Aviso con la app cerrada: llega, suena la sirena y al tocarlo abre el aviso
-- [ ] Aviso con la app abierta: se oye una vez y se lee
+- [ ] Aviso con la app cerrada: llega, suena la sirena, después se oye la frase, y al tocarlo abre el aviso
+- [ ] Aviso común con la app cerrada (armado o corte de luz): se oye la frase, sin sirena
+- [ ] Aviso con la app abierta: se lee una sola vez, también con el teléfono en silencio
+- [ ] Apagar la voz en las preferencias: el siguiente aviso suena sin frase
+- [ ] Con música sonando: baja mientras habla y vuelve después
 - [ ] Negar las notificaciones: la app explica qué pasa y lleva a Ajustes
 - [ ] Escribir en los formularios: la pantalla no se queda ampliada
 - [ ] Iniciar sesión, cerrar la app, abrirla: la sesión sigue

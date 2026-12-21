@@ -67,7 +67,7 @@ describe('bloqueApns', () => {
 
   it('una alarma lleva texto visible, sirena y atraviesa los modos de concentración', () => {
     const b = bloqueApns({ ...base, canal: 'alarmas' }, 0);
-    expect(b.payload.aps).toEqual({ alert: { title: 'Local de prueba', body: 'ALARMA: robo' }, sound: 'sirena.wav', 'interruption-level': 'time-sensitive' });
+    expect(b.payload.aps).toEqual({ alert: { title: 'Local de prueba', body: 'ALARMA: robo' }, sound: 'sirena.wav', 'interruption-level': 'time-sensitive', 'mutable-content': 1 });
     expect(b.headers).toEqual({ 'apns-priority': '10', 'apns-expiration': '3600', 'apns-collapse-id': 'evento-7' });
   });
 
@@ -75,5 +75,11 @@ describe('bloqueApns', () => {
     const b = bloqueApns({ titulo: 'Cuota', cuerpo: 'x', canal: 'avisos' }, 0);
     expect(b.payload.aps.sound).toBe('default');
     expect(b.headers).not.toHaveProperty('apns-collapse-id');
+  });
+
+  it('pasa por la extensión que graba la voz solo si hay algo que decir', () => {
+    expect(bloqueApns({ ...base, canal: 'avisos', habla: 'Corte de luz' }, 0).payload.aps).toHaveProperty('mutable-content', 1);
+    // Quien apagó la voz recibe `habla` vacío: el aviso sale con su sonido de siempre
+    expect(bloqueApns({ ...base, canal: 'avisos', habla: '' }, 0).payload.aps).not.toHaveProperty('mutable-content');
   });
 });

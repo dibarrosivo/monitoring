@@ -77,6 +77,7 @@ jobs:
         run: |
           APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
           test -f "$APP/sirena.wav"
+          test -f "$APP/PlugIns/Avisos.appex/sirena.wav" || { echo "::error::La extensión Avisos no quedó dentro de la app"; exit 1; }
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')))")
           xcrun simctl bootstatus "$ID" -b
           xcrun simctl install "$ID" "$APP"
@@ -98,11 +99,37 @@ jobs:
             fi
           done
           echo "::error::No apareció el ingreso. Se leyó: $(tr '\n' '|' < "$RUNNER_TEMP/texto.txt" | cut -c1-600)"; exit 1
+      # La extensión Avisos graba sirena + voz como sonido del aviso. En el
+      # simulador no se le puede mandar un aviso con permiso, así que se prueba
+      # la misma grabación en la Mac: que salga un archivo con voz y de menos de 30 s.
+      - name: Probar la grabación de la voz
+        if: ${{ !inputs.subir }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/voz"
+          cat > "$RUNNER_TEMP/voz/main.swift" <<'SWIFT'
+          import AVFoundation
+          final class Resultado { var listo: Bool? }
+          let r = Resultado()
+          let destino = URL(fileURLWithPath: CommandLine.arguments[1])
+          let g = Grabacion(destino: destino, sirena: URL(fileURLWithPath: CommandLine.arguments[2]))
+          g.grabar("Alarma en Café del Faro. Zona 5, puerta trasera.", urgente: true) { r.listo = $0 }
+          let limite = Date().addingTimeInterval(40)
+          while r.listo == nil && Date() < limite { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+          guard r.listo == true else { print("::error::La voz no se grabó"); exit(1) }
+          let f = try AVAudioFile(forReading: destino)
+          let s = Double(f.length) / f.fileFormat.sampleRate
+          print("::notice::Voz grabada: \(String(format: "%.1f", s)) s con \(VozAviso.voz()?.name ?? "voz por defecto")")
+          guard s > 3.5, s < 30 else { print("::error::Duración fuera de rango: \(s) s"); exit(1) }
+          SWIFT
+          swiftc -target "$(uname -m)-apple-macos13" -o "$RUNNER_TEMP/voz/prueba" ios/App/App/VozAviso.swift ios/App/Avisos/NotificationService.swift "$RUNNER_TEMP/voz/main.swift"
+          "$RUNNER_TEMP/voz/prueba" "$RUNNER_TEMP/voz/aviso.caf" android/app/src/main/res/raw/sirena.wav
       - uses: actions/upload-artifact@v4
         if: ${{ always() && !inputs.subir }}
         with:
           name: pantalla-iphone
-          path: ${{ runner.temp }}/pantalla.png
+          path: |
+            ${{ runner.temp }}/pantalla.png
+            ${{ runner.temp }}/voz/aviso.caf
           if-no-files-found: ignore
 
       - name: Firmar y empaquetar
@@ -142,6 +169,12 @@ jobs:
           unzip -q "$RUNNER_TEMP"/salida/*.ipa -d "$RUNNER_TEMP/ipa"
           codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/App.app > "$RUNNER_TEMP/permisos.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :aps-environment' "$RUNNER_TEMP/permisos.plist")" = production
+          # Sin el grupo, la extensión no puede dejar la voz donde iOS la busca
+          for b in "$RUNNER_TEMP"/ipa/Payload/App.app "$RUNNER_TEMP"/ipa/Payload/App.app/PlugIns/Avisos.appex; do
+            codesign -d --entitlements - --xml "$b" > "$RUNNER_TEMP/grupo.plist"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$RUNNER_TEMP/grupo.plist")" = group.com.falconseguridadtotal.alarma \
+              || { echo "::error::$(basename "$b") sin el grupo de la app"; exit 1; }
+          done
 
       - name: Subir a App Store Connect
         if: ${{ inputs.subir }}
