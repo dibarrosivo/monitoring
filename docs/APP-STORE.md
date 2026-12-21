@@ -52,8 +52,10 @@ un iPhone real.**
    - Identifiers → filtro *App Groups* → **+** → `group.com.falconseguridadtotal.alarma`.
    - En el App ID `com.falconseguridadtotal.alarma`, marcar *App Groups* y elegir ese grupo.
    - La extensión usa un ID propio, `com.falconseguridadtotal.alarma.avisos`. La
-     firma automática del flujo debería registrarlo sola; si la subida falla por
-     eso, crearlo a mano (App ID, sin *Push*) con *App Groups* y el mismo grupo.
+     firma automática lo registra sola en la primera subida, pero sin el grupo, y
+     esa subida falla («doesn't match the entitlements file's value for
+     application-groups»). Abrir ese App ID, marcar *App Groups*, elegir el mismo
+     grupo y volver a correr el flujo.
 7. GitHub → Actions → *iOS* → Run workflow, marcando «subir». El botón aparece
    cuando el flujo está en `main`.
 8. **Probar en un iPhone real con TestFlight** (lista abajo). El servidor ya
