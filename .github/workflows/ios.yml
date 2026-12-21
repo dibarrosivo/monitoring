@@ -120,6 +120,18 @@ jobs:
           let s = Double(f.length) / f.fileFormat.sampleRate
           print("::notice::Voz grabada: \(String(format: "%.1f", s)) s con \(VozAviso.voz()?.name ?? "voz por defecto")")
           guard s > 3.5, s < 30 else { print("::error::Duración fuera de rango: \(s) s"); exit(1) }
+          // La voz tiene que quedar a un nivel parecido al de la sirena
+          let todo = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length))!
+          try f.read(into: todo)
+          let m = UnsafeBufferPointer(start: todo.floatChannelData![0], count: Int(todo.frameLength))
+          func nivel(_ r: Range<Int>) -> Float {
+            let v = m[r].filter { abs($0) > 0.005 }
+            return v.isEmpty ? 0 : (v.reduce(0) { $0 + $1 * $1 } / Float(v.count)).squareRoot()
+          }
+          let corte = Int(f.fileFormat.sampleRate * 3.5)
+          let (sirena, voz) = (nivel(0..<corte), nivel(corte..<m.count))
+          print("::notice::Nivel de la sirena \(String(format: "%.2f", sirena)), de la voz \(String(format: "%.2f", voz)), pico \(String(format: "%.2f", m[corte...].map { abs($0) }.max() ?? 0)), subida \(String(format: "%.1f", g.gananciaUsada)) veces")
+          guard voz > 0.15 else { print("::error::La voz quedó muy baja: \(voz)"); exit(1) }
           SWIFT
           swiftc -target "$(uname -m)-apple-macos13" -o "$RUNNER_TEMP/voz/prueba" ios/App/App/VozAviso.swift ios/App/Avisos/NotificationService.swift "$RUNNER_TEMP/voz/main.swift"
           "$RUNNER_TEMP/voz/prueba" "$RUNNER_TEMP/voz/aviso.caf" android/app/src/main/res/raw/sirena.wav

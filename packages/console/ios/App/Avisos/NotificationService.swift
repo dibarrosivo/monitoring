@@ -102,6 +102,9 @@ final class Grabacion {
     private var archivo: AVAudioFile?
     private var escritos: AVAudioFrameCount = 0
     private var conVoz = false
+    /// La voz se junta entera antes de escribirla, para subirle el volumen
+    private var voz: [Int16] = []
+    private(set) var gananciaUsada: Float = 1
     private var listo: ((Bool) -> Void)?
 
     /// iOS no toca un sonido de notificación de más de 30 s: usa el de siempre
@@ -131,7 +134,7 @@ final class Grabacion {
                 let pcm = buffer as? AVAudioPCMBuffer
                 self.cola.async {
                     guard let pcm = pcm, pcm.frameLength > 0 else { return self.cerrar() }
-                    if self.escribir(pcm) { self.conVoz = true }
+                    self.juntar(pcm)
                 }
             }
         }
@@ -141,6 +144,7 @@ final class Grabacion {
     private func cerrar() {
         guard let listo = listo else { return }
         self.listo = nil
+        if let buffer = vozAmplificada(), escribir(buffer) { conVoz = true }
         archivo = nil  // cierra el archivo
         if !conVoz { try? FileManager.default.removeItem(at: destino) }
         listo(conVoz)
@@ -159,6 +163,51 @@ final class Grabacion {
         } catch {
             return false
         }
+    }
+
+    private func juntar(_ entrada: AVAudioPCMBuffer) {
+        guard let buffer = Self.convertir(entrada, a: formato), let datos = buffer.int16ChannelData else { return }
+        guard voz.count < Int(maximo) else { return }
+        voz.append(contentsOf: UnsafeBufferPointer(start: datos[0], count: Int(buffer.frameLength)))
+    }
+
+    /// La voz del teléfono sale mucho más baja que la sirena: se sube hasta
+    /// un nivel parejo y los picos se redondean en vez de recortarse.
+    private func vozAmplificada() -> AVAudioPCMBuffer? {
+        guard !voz.isEmpty, let buffer = AVAudioPCMBuffer(pcmFormat: formato, frameCapacity: AVAudioFrameCount(voz.count)),
+              let salida = buffer.int16ChannelData?[0] else { return nil }
+        let ganancia = Self.ganancia(voz)
+        gananciaUsada = ganancia
+        for (i, muestra) in voz.enumerated() {
+            salida[i] = Int16(Self.limitar(Float(muestra) / 32_768 * ganancia) * 32_767)
+        }
+        buffer.frameLength = AVAudioFrameCount(voz.count)
+        voz = []
+        return buffer
+    }
+
+    /// Lleva el nivel medio de lo hablado a -12 dB, sin pasar de 16 veces.
+    static func ganancia(_ muestras: [Int16]) -> Float {
+        var suma: Float = 0
+        var hablado = 0
+        for muestra in muestras {
+            let valor = Float(muestra) / 32_768
+            if abs(valor) > 0.005 {  // las pausas no cuentan
+                suma += valor * valor
+                hablado += 1
+            }
+        }
+        guard hablado > 0 else { return 1 }
+        let medio = (suma / Float(hablado)).squareRoot()
+        return min(16, max(1, 0.25 / medio))
+    }
+
+    /// Hasta 0.6 pasa igual; de ahí en adelante se acerca a 1 sin llegar.
+    static func limitar(_ valor: Float) -> Float {
+        let magnitud = abs(valor)
+        if magnitud <= 0.6 { return valor }
+        let suave = 0.6 + 0.4 * tanh((magnitud - 0.6) / 0.4)
+        return valor < 0 ? -suave : suave
     }
 
     private func silencio(segundos: Double) -> AVAudioPCMBuffer {
