@@ -44,9 +44,14 @@ final class Grabacion {
     /// iOS no toca un sonido de notificación de más de 30 s: usa el de siempre
     private var maximo: AVAudioFrameCount { AVAudioFrameCount(formato.sampleRate * 29) }
 
-    init(destino: URL, sirena: URL?) {
+    private let campanilla: Bool
+
+    /// `campanilla`: dos notas antes de la voz, para el aviso que no lleva
+    /// sirena. Sin ellas el aviso empezaría hablando, y una frase corta se pierde.
+    init(destino: URL, sirena: URL?, campanilla: Bool = false) {
         self.destino = destino
         self.sirena = sirena
+        self.campanilla = campanilla
     }
 
     func grabar(_ texto: String, urgente: Bool, listo: @escaping (Bool) -> Void) {
@@ -60,6 +65,9 @@ final class Grabacion {
             if let sirena = sirena, let buffer = Self.leer(sirena) {
                 escribir(buffer)
                 escribir(silencio(segundos: 0.3))
+            } else if campanilla {
+                escribir(notas())
+                escribir(silencio(segundos: 0.25))
             }
             // Si la síntesis se cuelga, se cierra con lo que haya
             cola.asyncAfter(deadline: .now() + 20) { [weak self] in self?.cerrar() }
@@ -142,6 +150,24 @@ final class Grabacion {
         if magnitud <= 0.6 { return valor }
         let suave = 0.6 + 0.4 * tanh((magnitud - 0.6) / 0.4)
         return valor < 0 ? -suave : suave
+    }
+
+    /// Dos notas que suben (la y re), con el final apagándose.
+    private func notas() -> AVAudioPCMBuffer {
+        let frecuencia = formato.sampleRate
+        let porNota = Int(frecuencia * 0.28)
+        let buffer = AVAudioPCMBuffer(pcmFormat: formato, frameCapacity: AVAudioFrameCount(porNota * 2))!
+        buffer.frameLength = AVAudioFrameCount(porNota * 2)
+        let salida = buffer.int16ChannelData![0]
+        for (n, tono) in [880.0, 1174.66].enumerated() {
+            for i in 0..<porNota {
+                let t = Double(i) / frecuencia
+                let entrada = min(1, t / 0.008)
+                let caida = exp(-t * 9)
+                salida[n * porNota + i] = Int16(sin(2 * Double.pi * tono * t) * entrada * caida * 0.8 * 32_767)
+            }
+        }
+        return buffer
     }
 
     private func silencio(segundos: Double) -> AVAudioPCMBuffer {

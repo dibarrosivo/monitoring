@@ -33,7 +33,8 @@ class NotificationService: UNNotificationServiceExtension {
         let nombre = Sonidos.nombreNuevo(evento: datos["eventoId"] as? String)
         let grabacion = Grabacion(
             destino: carpeta.appendingPathComponent(nombre),
-            sirena: alarma ? Bundle.main.url(forResource: "sirena", withExtension: "wav") : nil
+            sirena: alarma ? Bundle.main.url(forResource: "sirena", withExtension: "wav") : nil,
+            campanilla: !alarma
         )
         self.grabacion = grabacion
         grabacion.grabar(texto, urgente: alarma) { [weak self] listo in

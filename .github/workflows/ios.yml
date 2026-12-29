@@ -132,6 +132,18 @@ jobs:
           let (sirena, voz) = (nivel(0..<corte), nivel(corte..<m.count))
           print("::notice::Nivel de la sirena \(String(format: "%.2f", sirena)), de la voz \(String(format: "%.2f", voz)), pico \(String(format: "%.2f", m[corte...].map { abs($0) }.max() ?? 0)), subida \(String(format: "%.1f", g.gananciaUsada)) veces")
           guard voz > 0.15 else { print("::error::La voz quedó muy baja: \(voz)"); exit(1) }
+          // El aviso común no lleva sirena: campanilla y voz
+          let r2 = Resultado()
+          let destino2 = destino.deletingLastPathComponent().appendingPathComponent("aviso-comun.caf")
+          let g2 = Grabacion(destino: destino2, sirena: nil, campanilla: true)
+          g2.grabar("Sistema armado en Café del Faro por Marta.", urgente: false) { r2.listo = $0 }
+          let limite2 = Date().addingTimeInterval(40)
+          while r2.listo == nil && Date() < limite2 { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+          guard r2.listo == true else { print("::error::El aviso común no se grabó"); exit(1) }
+          let f2 = try AVAudioFile(forReading: destino2)
+          let s2 = Double(f2.length) / f2.fileFormat.sampleRate
+          print("::notice::Aviso común: \(String(format: "%.1f", s2)) s, voz subida \(String(format: "%.1f", g2.gananciaUsada)) veces")
+          guard s2 > 1.5, s2 < 30 else { print("::error::Aviso común fuera de rango: \(s2) s"); exit(1) }
           SWIFT
           swiftc -target "$(uname -m)-apple-macos13" -o "$RUNNER_TEMP/voz/prueba" ios/App/App/VozAviso.swift ios/App/Avisos/NotificationService.swift "$RUNNER_TEMP/voz/main.swift"
           "$RUNNER_TEMP/voz/prueba" "$RUNNER_TEMP/voz/aviso.caf" android/app/src/main/res/raw/sirena.wav
@@ -142,6 +154,7 @@ jobs:
           path: |
             ${{ runner.temp }}/pantalla.png
             ${{ runner.temp }}/voz/aviso.caf
+            ${{ runner.temp }}/voz/aviso-comun.caf
           if-no-files-found: ignore
 
       - name: Firmar y empaquetar
