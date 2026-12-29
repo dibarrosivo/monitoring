@@ -6,7 +6,7 @@ import '../src/index.css';
 window.fetch = async (entrada: RequestInfo | URL) => {
   const url = String(entrada);
   const cuerpo = url.includes('/tablero')
-    ? { alarmas: { nuevas: 0, enAtencion: 0, cerradasHoy: 0 }, paneles: { activos: 4, silenciosos: 0 }, clientes: { activos: 3 }, hoy: { senales: 12, eventos: 8 }, facturacion: { vencidos: 0, porVencer: 0, cuentas: [] }, eventosHoyPorCategoria: [], ultimasAlarmas: [] }
+    ? { alarmas: { nuevas: 0, enAtencion: 0, cerradasHoy: 0 }, paneles: { activos: 4, reportando: 3, silenciosos: 0 }, clientes: { activos: 3 }, hoy: { senales: 12, eventos: 8 }, facturacion: { vencidos: 0, porVencer: 0, cuentas: [] }, eventosHoyPorCategoria: [], ultimasAlarmas: [] }
     : [];
   return new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'content-type': 'application/json' } });
 };

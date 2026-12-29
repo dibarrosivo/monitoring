@@ -507,7 +507,7 @@ export interface Reporte {
 /** Resumen operativo del tablero de administración. */
 export interface Tablero {
   alarmas: { nuevas: number; enAtencion: number; cerradasHoy: number };
-  paneles: { activos: number; silenciosos: number };
+  paneles: { activos: number; reportando: number; silenciosos: number };
   clientes: { activos: number };
   hoy: { senales: number; eventos: number };
   facturacion: {

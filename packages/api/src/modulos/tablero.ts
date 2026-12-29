@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, gte, lte, ne, sql } from 'drizzle-orm';
-import { alarma, cliente, cuota, db, evento, panel, senal, sitio } from '@monitoring/db';
+import { acceso, alarma, cliente, cuota, db, evento, panel, senal, sitio, usuario } from '@monitoring/db';
+import { CORREO_PRUEBAS } from '@monitoring/shared';
 import type { App } from '../tipos.js';
 
 /** Resumen operativo para el tablero del administrador: una sola consulta HTTP. */
@@ -11,9 +12,18 @@ export function registrarTablero(app: App) {
     const ahora = new Date();
     const inicioDia = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
 
+    // Ni las bajas ni la cuenta de demostración cuentan como clientela
+    const clienteReal = and(
+      eq(cliente.activo, true),
+      sql`NOT EXISTS (SELECT 1 FROM ${acceso} JOIN ${usuario} ON ${usuario.id} = ${acceso.usuarioId} WHERE ${acceso.clienteId} = ${cliente.id} AND ${usuario.email} = ${CORREO_PRUEBAS})`,
+    );
+    const panelesReales = () =>
+      db.select({ cantidad: count() }).from(panel).innerJoin(sitio, eq(panel.sitioId, sitio.id)).innerJoin(cliente, eq(sitio.clienteId, cliente.id));
+
     const [
       alarmasPorEstado,
       [panelesActivos],
+      [panelesReportando],
       [panelesSilenciosos],
       [clientesActivos],
       [senalesHoy],
@@ -26,7 +36,8 @@ export function registrarTablero(app: App) {
       cuentasVencidas,
     ] = await Promise.all([
       db.select({ estado: alarma.estado, cantidad: count() }).from(alarma).where(ne(alarma.estado, 'cerrada')).groupBy(alarma.estado),
-      db.select({ cantidad: count() }).from(panel).where(eq(panel.activo, true)),
+      panelesReales().where(and(eq(panel.activo, true), clienteReal)),
+      panelesReales().where(and(eq(panel.activo, true), clienteReal, sql`${panel.ultimaSenalEn} > now() - interval '7 days'`)),
       db
         .select({ cantidad: count() })
         .from(panel)
@@ -37,7 +48,7 @@ export function registrarTablero(app: App) {
             sql`COALESCE(${panel.ultimaSenalEn}, ${panel.creadoEn}) < now() - (${panel.intervaloPruebaMin} * interval '90 seconds')`,
           ),
         ),
-      db.select({ cantidad: count() }).from(cliente).where(eq(cliente.activo, true)),
+      db.select({ cantidad: count() }).from(cliente).where(clienteReal),
       db.select({ cantidad: count() }).from(senal).where(gte(senal.recibidaEn, inicioDia)),
       db.select({ cantidad: count() }).from(evento).where(gte(evento.ocurridoEn, inicioDia)),
       db.select({ cantidad: count() }).from(alarma).where(and(eq(alarma.estado, 'cerrada'), gte(alarma.cerradaEn, inicioDia))),
@@ -97,7 +108,7 @@ export function registrarTablero(app: App) {
         enAtencion: alarmasPorEstado.find((a) => a.estado === 'en_atencion')?.cantidad ?? 0,
         cerradasHoy: cerradasHoy?.cantidad ?? 0,
       },
-      paneles: { activos: panelesActivos?.cantidad ?? 0, silenciosos: panelesSilenciosos?.cantidad ?? 0 },
+      paneles: { activos: panelesActivos?.cantidad ?? 0, reportando: panelesReportando?.cantidad ?? 0, silenciosos: panelesSilenciosos?.cantidad ?? 0 },
       clientes: { activos: clientesActivos?.cantidad ?? 0 },
       hoy: { senales: senalesHoy?.cantidad ?? 0, eventos: eventosHoy?.cantidad ?? 0 },
       facturacion: {

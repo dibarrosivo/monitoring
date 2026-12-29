@@ -50,6 +50,7 @@ export function Tablero({
         <Ficha nombre="Señales hoy" valor={tablero.hoy.senales} alClickear={alIrASenales} />
         <Ficha nombre="Cerradas hoy" valor={tablero.alarmas.cerradasHoy} alClickear={() => alIrACola('cerrada')} />
         <Ficha nombre="Dispositivos activos" valor={tablero.paneles.activos} alClickear={alIrAPaneles} />
+        <Ficha nombre="Reportando (7 días)" valor={tablero.paneles.reportando} alClickear={alIrAPaneles} />
         <Ficha nombre="Clientes activos" valor={tablero.clientes.activos} alClickear={alIrAClientes} />
         <Ficha nombre="Cuotas vencidas" valor={tablero.facturacion.vencidos} alerta={tablero.facturacion.vencidos > 0} alClickear={() => alIrACobros()} />
       </div>
