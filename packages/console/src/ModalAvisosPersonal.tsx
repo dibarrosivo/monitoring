@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { VolumenVoz } from './cliente/VolumenVoz.js';
 import { guardarAvisosPersonal, verAvisosPersonal } from './api.js';
 import { PREFERENCIAS_PERSONAL_POR_DEFECTO, type PreferenciasPersonal, type VozPush } from '@monitoring/shared';
 
@@ -100,6 +101,8 @@ export function ModalAvisosPersonal({ alCerrar }: { alCerrar: () => void }) {
             ))}
           </div>
         </div>
+
+        <VolumenVoz />
 
         {guardar.isError && <p className="text-prio1 text-sm">No se pudo guardar. Revise la conexión.</p>}
         <div className="flex gap-2 justify-end">

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { guardarPreferenciasCliente, verEventosCliente, verPreferenciasCliente } from '../api.js';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { VolumenVoz } from './VolumenVoz.js';
 import { IconoAlerta, IconoCandado, IconoCheck, IconoInfo } from './Iconos.js';
 import type { EventoCliente, PanelResumenCliente, PreferenciasAviso } from '../tipos.js';
 import { fraseParaEvento, PREFERENCIAS_POR_DEFECTO, quiereRecibir, type Frase } from '@monitoring/shared';
@@ -257,6 +258,7 @@ function PreferenciasAvisos({ prefs }: { prefs: PreferenciasAviso }) {
           ))}
         </div>
       </div>
+      <VolumenVoz />
       {guardar.isError && <p className="text-prio1 text-xs">No se pudo guardar. Revise la conexión.</p>}
       {guardar.isSuccess && <p className="text-ok text-xs">Guardado. Aplica en todos sus teléfonos.</p>}
     </section>

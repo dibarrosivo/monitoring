@@ -14,6 +14,8 @@ public class PermisosPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "abrirAjustesApp", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "barras", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "hablar", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "volumenVoz", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "fijarVolumenVoz", returnType: CAPPluginReturnPromise),
     ]
 
     @objc func estado(_ call: CAPPluginCall) {
@@ -62,6 +64,16 @@ public class PermisosPlugin: CAPPlugin, CAPBridgedPlugin {
             Locutor.compartido.decir(texto, urgente: urgente, clave: clave)
             call.resolve()
         }
+    }
+
+    /// Qué tan fuerte sale la voz de los avisos en este teléfono (0 a 100).
+    @objc func volumenVoz(_ call: CAPPluginCall) {
+        call.resolve(["nivel": VolumenVoz.leer()])
+    }
+
+    @objc func fijarVolumenVoz(_ call: CAPPluginCall) {
+        VolumenVoz.guardar(call.getInt("nivel") ?? VolumenVoz.porDefecto)
+        call.resolve(["nivel": VolumenVoz.leer()])
     }
 
     /// Acepta #rrggbb y #rgb: el CSS minificado abrevia #ffffff a #fff.

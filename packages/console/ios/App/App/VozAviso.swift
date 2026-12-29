@@ -130,8 +130,9 @@ final class Grabacion {
         return buffer
     }
 
-    /// Lleva el nivel medio de lo hablado a -7 dB, por encima de la sirena: en
-    /// el parlante del teléfono la voz se pierde antes. Sin pasar de 24 veces.
+    /// Lleva el nivel medio de lo hablado al que cada uno eligió (VolumenVoz).
+    /// El de fábrica queda por encima de la sirena: en el parlante del teléfono
+    /// la voz se pierde antes. Sin pasar de 24 veces.
     static func ganancia(_ muestras: [Int16]) -> Float {
         var suma: Float = 0
         var hablado = 0
@@ -144,7 +145,7 @@ final class Grabacion {
         }
         guard hablado > 0 else { return 1 }
         let medio = (suma / Float(hablado)).squareRoot()
-        return min(24, max(1, 0.45 / medio))
+        return min(24, max(0.25, VolumenVoz.objetivo() / medio))
     }
 
     /// Hasta 0.5 pasa igual; de ahí en adelante se acerca a 1 sin llegar.
@@ -254,5 +255,35 @@ enum Sonidos {
                 try? FileManager.default.removeItem(at: carpeta.appendingPathComponent(nombre))
             }
         }
+    }
+}
+
+/// Qué tan fuerte quiere cada uno la voz de los avisos, de 0 a 100. Lo elige
+/// en la app y lo lee también la extensión, así que va en un archivo de la
+/// carpeta compartida (y sin protección, para leerlo con el teléfono bloqueado).
+enum VolumenVoz {
+    static let porDefecto = 80
+
+    private static func archivo() -> URL? {
+        guard Sonidos.carpeta() != nil else { return nil }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Sonidos.grupo)?
+            .appendingPathComponent("Library/volumen-voz.txt")
+    }
+
+    static func leer() -> Int {
+        guard let archivo = archivo(), let texto = try? String(contentsOf: archivo, encoding: .utf8),
+              let nivel = Int(texto.trimmingCharacters(in: .whitespacesAndNewlines)) else { return porDefecto }
+        return min(100, max(0, nivel))
+    }
+
+    static func guardar(_ nivel: Int) {
+        guard let archivo = archivo() else { return }
+        try? String(min(100, max(0, nivel))).write(to: archivo, atomically: true, encoding: .utf8)
+        Sonidos.abrir(archivo)
+    }
+
+    /// Nivel medio buscado: de -20 dB con la barra en cero a -3 dB al tope.
+    static func objetivo(_ nivel: Int = leer()) -> Float {
+        0.1 * pow(7, Float(nivel) / 100)
     }
 }
