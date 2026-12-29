@@ -130,7 +130,8 @@ final class Grabacion {
         return buffer
     }
 
-    /// Lleva el nivel medio de lo hablado a -12 dB, sin pasar de 16 veces.
+    /// Lleva el nivel medio de lo hablado a -7 dB, por encima de la sirena: en
+    /// el parlante del teléfono la voz se pierde antes. Sin pasar de 24 veces.
     static func ganancia(_ muestras: [Int16]) -> Float {
         var suma: Float = 0
         var hablado = 0
@@ -143,14 +144,14 @@ final class Grabacion {
         }
         guard hablado > 0 else { return 1 }
         let medio = (suma / Float(hablado)).squareRoot()
-        return min(16, max(1, 0.25 / medio))
+        return min(24, max(1, 0.45 / medio))
     }
 
-    /// Hasta 0.6 pasa igual; de ahí en adelante se acerca a 1 sin llegar.
+    /// Hasta 0.5 pasa igual; de ahí en adelante se acerca a 1 sin llegar.
     static func limitar(_ valor: Float) -> Float {
         let magnitud = abs(valor)
-        if magnitud <= 0.6 { return valor }
-        let suave = 0.6 + 0.4 * tanh((magnitud - 0.6) / 0.4)
+        if magnitud <= 0.5 { return valor }
+        let suave = 0.5 + 0.5 * tanh((magnitud - 0.5) / 0.5)
         return valor < 0 ? -suave : suave
     }
 
