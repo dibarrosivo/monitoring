@@ -59,36 +59,3 @@ class NotificationService: UNNotificationServiceExtension {
         entregar(contenido)
     }
 }
-
-/// Los sonidos grabados van a la carpeta compartida con la app: iOS busca ahí
-/// (Library/Sounds del grupo) los sonidos de las notificaciones.
-enum Sonidos {
-    static let grupo = "group.com.falconseguridadtotal.alarma"
-
-    static func carpeta() -> URL? {
-        guard let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: grupo) else { return nil }
-        let carpeta = base.appendingPathComponent("Library/Sounds", isDirectory: true)
-        try? FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
-        return carpeta
-    }
-
-    /// La fecha va en el nombre para poder limpiar sin leer fechas de archivos
-    /// (esa API exige declarar un motivo ante Apple).
-    static func nombreNuevo(evento: String?, ahora: Date = Date()) -> String {
-        let segundos = Int(ahora.timeIntervalSince1970)
-        let id = (evento ?? "").filter { $0.isNumber }
-        return "aviso-\(segundos)-\(id.isEmpty ? UUID().uuidString : id).caf"
-    }
-
-    /// Los de más de un día ya sonaron.
-    static func limpiar(_ carpeta: URL, ahora: Date = Date()) {
-        let limite = Int(ahora.timeIntervalSince1970) - 86_400
-        let archivos = (try? FileManager.default.contentsOfDirectory(atPath: carpeta.path)) ?? []
-        for nombre in archivos where nombre.hasPrefix("aviso-") {
-            let partes = nombre.split(separator: "-")
-            if partes.count > 1, let segundos = Int(partes[1]), segundos < limite {
-                try? FileManager.default.removeItem(at: carpeta.appendingPathComponent(nombre))
-            }
-        }
-    }
-}

@@ -9,6 +9,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // Deja la carpeta de sonidos legible con el teléfono bloqueado
+        _ = Sonidos.carpeta()
         // Con un archivo de Firebase ausente o vacío, configure() cierra la app.
         // Sin avisos todavía sirve para ver la alarma y mandar un pánico.
         if let ruta = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),

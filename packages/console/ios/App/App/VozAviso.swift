@@ -62,6 +62,7 @@ final class Grabacion {
             } catch {
                 return cerrar()
             }
+            Sonidos.abrir(destino)
             if let sirena = sirena, let buffer = Self.leer(sirena) {
                 escribir(buffer)
                 escribir(silencio(segundos: 0.3))
@@ -88,6 +89,7 @@ final class Grabacion {
         self.listo = nil
         if let buffer = vozAmplificada(), escribir(buffer) { conVoz = true }
         archivo = nil  // cierra el archivo
+        Sonidos.abrir(destino)
         if !conVoz { try? FileManager.default.removeItem(at: destino) }
         listo(conVoz)
     }
@@ -210,5 +212,46 @@ final class Grabacion {
             return entrada
         }
         return estado == .error || error != nil ? nil : salida
+    }
+}
+
+/// Los sonidos grabados van a la carpeta compartida con la app: iOS busca ahí
+/// (Library/Sounds del grupo) los sonidos de las notificaciones.
+enum Sonidos {
+    static let grupo = "group.com.falconseguridadtotal.alarma"
+
+    static func carpeta() -> URL? {
+        guard let base = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: grupo) else { return nil }
+        let carpeta = base.appendingPathComponent("Library/Sounds", isDirectory: true)
+        try? FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        abrir(carpeta)
+        return carpeta
+    }
+
+    /// Con el teléfono bloqueado iOS no puede leer un archivo protegido, y el
+    /// aviso sale con el sonido de siempre: los sonidos van sin protección.
+    /// La app lo hace al abrir, porque bloqueado tampoco se puede cambiar.
+    static func abrir(_ url: URL) {
+        try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.none], ofItemAtPath: url.path)
+    }
+
+    /// La fecha va en el nombre para poder limpiar sin leer fechas de archivos
+    /// (esa API exige declarar un motivo ante Apple).
+    static func nombreNuevo(evento: String?, ahora: Date = Date()) -> String {
+        let segundos = Int(ahora.timeIntervalSince1970)
+        let id = (evento ?? "").filter { $0.isNumber }
+        return "aviso-\(segundos)-\(id.isEmpty ? UUID().uuidString : id).caf"
+    }
+
+    /// Los de más de un día ya sonaron.
+    static func limpiar(_ carpeta: URL, ahora: Date = Date()) {
+        let limite = Int(ahora.timeIntervalSince1970) - 86_400
+        let archivos = (try? FileManager.default.contentsOfDirectory(atPath: carpeta.path)) ?? []
+        for nombre in archivos where nombre.hasPrefix("aviso-") {
+            let partes = nombre.split(separator: "-")
+            if partes.count > 1, let segundos = Int(partes[1]), segundos < limite {
+                try? FileManager.default.removeItem(at: carpeta.appendingPathComponent(nombre))
+            }
+        }
     }
 }
